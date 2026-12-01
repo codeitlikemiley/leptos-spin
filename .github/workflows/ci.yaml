@@ -15,6 +15,7 @@ jobs:
       run:
         shell: bash
     strategy:
+      fail-fast: false
       matrix:
         rust: [ "1.93.0", "stable" ]
         os: [ "ubuntu-latest", "macos-latest", "windows-latest" ]
@@ -64,6 +65,10 @@ jobs:
           cargo check --features hydrate
 
       - name: Test Scaffold - leptos-cloudflare
+        # leptos-cloudflare depends on leptos-wasi-runtime 0.5, whose
+        # rust-version floor is 1.94; the 1.93 MSRV lane covers the Spin
+        # templates only.
+        if: matrix.rust != '1.93.0'
         run: |
           spin new test-cloudflare-app -t leptos-cloudflare
           cd test-cloudflare-app
