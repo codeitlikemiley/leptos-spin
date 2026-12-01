@@ -1,0 +1,4 @@
+manifest_version = "1"
+id = "leptos-gcp"
+description = "Leptos application server-rendered on Google Cloud Run, with a Firestore counter"
+tags = ["rust", "http", "leptos", "gcp", "cloud-run"]

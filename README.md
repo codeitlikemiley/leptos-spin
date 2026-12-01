@@ -9,6 +9,7 @@ This repository contains custom Spin templates for bootstrapping [Leptos](https:
 
 3. **`leptos-cloudflare`**: derived from the [`cf-counter` example](https://github.com/codeitlikemiley/leptos_wasi/tree/main/examples/cf-counter) in the `leptos_wasi` repository. Streaming SSR inside a Cloudflare Worker with server functions backed by a Durable Object - no Spin, no WASI component: the same Leptos application source compiles to `wasm32-unknown-unknown` for workerd.
 4. **`leptos-aws`**: derived from the [`aws-counter` example](https://github.com/codeitlikemiley/leptos_wasi/tree/main/examples/aws-counter) in the `leptos_wasi` repository. SSR inside AWS Lambda as a native Rust binary - no wasm at all: server functions persist the counter in DynamoDB with atomic increments, and static assets are embedded in the deployment zip.
+5. **`leptos-gcp`**: derived from the [`gcp-counter` example](https://github.com/codeitlikemiley/leptos_wasi/tree/main/examples/gcp-counter) in the `leptos_wasi` repository. SSR on Google Cloud Run - or any container platform - as a single self-contained binary: server functions persist the counter in Firestore transactions, progressive SSR streaming reaches the client, and the Dockerfile is the whole deploy artifact.
 
 ## Installation
 

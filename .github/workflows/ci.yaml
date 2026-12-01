@@ -87,3 +87,14 @@ jobs:
           cd test-aws-app
           cargo check
           cargo check --no-default-features --features hydrate --target wasm32-unknown-unknown
+
+      - name: Test Scaffold - leptos-gcp
+        # The serve adapter lives in leptos-wasi-runtime 0.5.2, same
+        # rust-version floor. The default check covers the server binary,
+        # the hydrate check the browser bundle.
+        if: matrix.rust != '1.93.0'
+        run: |
+          spin new test-gcp-app -t leptos-gcp
+          cd test-gcp-app
+          cargo check
+          cargo check --no-default-features --features hydrate --target wasm32-unknown-unknown
