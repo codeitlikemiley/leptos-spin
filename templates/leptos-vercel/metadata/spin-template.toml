@@ -1,0 +1,4 @@
+manifest_version = "1"
+id = "leptos-vercel"
+description = "Leptos application server-rendered in a Vercel Edge Function, with an Upstash Redis counter"
+tags = ["rust", "http", "leptos", "vercel", "edge", "wasm"]
