@@ -67,7 +67,9 @@ az containerapp up \
   --resource-group <group> \
   --environment <env> \
   --source . \
-  --env-vars AZURE_STORAGE_CONNECTION_STRING='<real connection string>'
+  --ingress external --target-port 8080 \
+  --secrets storage-conn='<real connection string>' \
+  --env-vars AZURE_STORAGE_CONNECTION_STRING=secretref:storage-conn
 ```
 
 Container Apps injects `PORT`; the binary reads it. The real connection

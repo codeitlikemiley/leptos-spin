@@ -44,11 +44,14 @@ since the Vercel edge runtime polyfills it.
 cargo leptos build
 
 # The edge module itself: wasm with the output name baked in, then
-# wasm-bindgen glue for Deno
-LEPTOS_OUTPUT_NAME={{project-name | snake_case}} cargo build \
-  --features ssr --target wasm32-unknown-unknown --profile wasm-release
+# wasm-bindgen glue, then the self-contained edge bundle: the wasm bytes
+# are embedded as base64 and instantiation is synchronous, so the module
+# does not depend on how the bundler treats binary assets and the handler
+# registers during evaluation as the isolate contract requires. The
+# bundle is generated, gitignored, and regenerated before every deploy.
 wasm-bindgen target/wasm32-unknown-unknown/wasm-release/{{project-name | snake_case}}.wasm \
   --out-dir api/pkg --target web
+node embed-wasm.mjs api/pkg {{project-name | snake_case}} vercel api/edge.js
 ```
 
 ## Local validation
