@@ -1,0 +1,4 @@
+manifest_version = "1"
+id = "leptos-netlify"
+description = "Leptos application server-rendered in a Netlify Edge Function, with an Upstash Redis counter"
+tags = ["rust", "http", "leptos", "netlify", "edge", "wasm"]
