@@ -88,6 +88,17 @@ jobs:
           cargo check
           cargo check --no-default-features --features hydrate --target wasm32-unknown-unknown
 
+      - name: Test Scaffold - leptos-azure
+        # Same serve adapter as leptos-gcp, pinned to 0.5.3. The default
+        # check covers the server binary, the hydrate check the browser
+        # bundle; azurite validation lives in the source repo.
+        if: matrix.rust != '1.93.0'
+        run: |
+          spin new test-azure-app -t leptos-azure
+          cd test-azure-app
+          cargo check
+          cargo check --no-default-features --features hydrate --target wasm32-unknown-unknown
+
       - name: Test Scaffold - leptos-gcp
         # The serve adapter lives in leptos-wasi-runtime 0.5.2, same
         # rust-version floor. The default check covers the server binary,

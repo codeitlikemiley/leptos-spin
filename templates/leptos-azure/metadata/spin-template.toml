@@ -1,0 +1,4 @@
+manifest_version = "1"
+id = "leptos-azure"
+description = "Leptos application server-rendered on Azure Container Apps, with a Table Storage counter"
+tags = ["rust", "http", "leptos", "azure", "container-apps"]
