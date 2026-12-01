@@ -1,0 +1,4 @@
+manifest_version = "1"
+id = "leptos-cloudflare"
+description = "Leptos application server-rendered inside a Cloudflare Worker, with a Durable Object counter"
+tags = ["rust", "http", "leptos", "cloudflare", "wasm"]

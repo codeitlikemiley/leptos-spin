@@ -62,3 +62,11 @@ jobs:
           cargo check
           cargo check --features ssr
           cargo check --features hydrate
+
+      - name: Test Scaffold - leptos-cloudflare
+        run: |
+          spin new test-cloudflare-app -t leptos-cloudflare
+          cd test-cloudflare-app
+          cargo check
+          cargo check --features ssr --target wasm32-unknown-unknown
+          cargo check --features hydrate --target wasm32-unknown-unknown
