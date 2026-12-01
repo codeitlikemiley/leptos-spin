@@ -75,3 +75,15 @@ jobs:
           cargo check
           cargo check --features ssr --target wasm32-unknown-unknown
           cargo check --features hydrate --target wasm32-unknown-unknown
+
+      - name: Test Scaffold - leptos-aws
+        # Same rust-version floor as leptos-cloudflare: the adapter lives in
+        # leptos-wasi-runtime 0.5.1. The default-features check covers the
+        # lambda binary shape (cargo-lambda builds without cargo-leptos
+        # metadata), the hydrate check covers the browser bundle.
+        if: matrix.rust != '1.93.0'
+        run: |
+          spin new test-aws-app -t leptos-aws
+          cd test-aws-app
+          cargo check
+          cargo check --no-default-features --features hydrate --target wasm32-unknown-unknown

@@ -1,0 +1,4 @@
+manifest_version = "1"
+id = "leptos-aws"
+description = "Leptos application server-rendered inside AWS Lambda, with a DynamoDB counter"
+tags = ["rust", "http", "leptos", "aws", "lambda"]
