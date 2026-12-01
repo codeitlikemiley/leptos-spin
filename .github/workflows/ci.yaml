@@ -88,6 +88,17 @@ jobs:
           cargo check
           cargo check --no-default-features --features hydrate --target wasm32-unknown-unknown
 
+      - name: Test Scaffold - leptos-netlify
+        # The edge adapter ships in 0.5.4. Both checks target wasm32: the
+        # whole application is wasm in an edge deployment, differing only
+        # in which feature set the isolate versus the browser sees.
+        if: matrix.rust != '1.93.0'
+        run: |
+          spin new test-netlify-app -t leptos-netlify
+          cd test-netlify-app
+          cargo check --features ssr --target wasm32-unknown-unknown
+          cargo check --no-default-features --features hydrate --target wasm32-unknown-unknown
+
       - name: Test Scaffold - leptos-azure
         # Same serve adapter as leptos-gcp, pinned to 0.5.3. The default
         # check covers the server binary, the hydrate check the browser
