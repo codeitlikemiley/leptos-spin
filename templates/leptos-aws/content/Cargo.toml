@@ -53,6 +53,7 @@ panic = "abort"
 
 [package.metadata.leptos]
 output-name = "{{project-name | snake_case}}"
+style-file = "style/input.css"
 assets-dir = "public"
 site-root = "target/site"
 site-pkg-dir = "pkg"
