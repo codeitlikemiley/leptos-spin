@@ -61,8 +61,12 @@ compiling wasm from bytes at runtime (`WebAssembly.compile` and
 `WebAssembly.instantiate` of a buffer are not available in the isolate).
 The entrypoint therefore imports the binary with the `?module` suffix -
 the platform contract under which Vercel's build pipeline pre-compiles
-the wasm and the import yields a `WebAssembly.Module`. `initSync` only
-*instantiates* it: the glue's compile path is never taken. The Upstash
+the wasm and the import yields a `WebAssembly.Module`, which the
+initializer only *instantiates*: the glue's compile path is never taken.
+`api/edge.js` uses the async initializer rather than `initSync` on
+purpose - `initSync` branches on `instanceof WebAssembly.Module`, which
+misclassifies module objects carried across the dev runtime's realm
+boundary. The Upstash
 variables are discovered by Vercel's static analysis only when referenced
 in JavaScript - the wasm module cannot declare them - so set
 `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` explicitly in the
