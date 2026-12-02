@@ -1,10 +1,9 @@
 # Cloud Run deploy shape: one self-contained binary.
 #
-# Stage order matters because of how the assets embed. `cargo leptos
-# build` produces the hydration bundle, copies the public assets into
-# target/site, and compiles the server binary - which embeds that
-# directory at compile time through rust-embed. There is no separate
-# server build step, and LEPTOS_OUTPUT_NAME comes from the project's
+# Stage order matters because of how the assets embed: the server binary
+# embeds target/site at compile time through rust-embed, so the asset
+# pipeline must finish before the server compiles - see the note at the
+# build step. LEPTOS_OUTPUT_NAME comes from the project's
 # .cargo/config.toml on every platform.
 
 FROM rust:slim-bookworm AS builder
@@ -18,7 +17,14 @@ RUN apt-get update \
     && rustup target add wasm32-unknown-unknown
 WORKDIR /app
 COPY . .
-RUN cargo leptos build --release
+# Order matters: rust-embed captures target/site when the server crate
+# compiles, and a plain `cargo leptos build` compiles the server in
+# parallel with asset generation - the embed can capture a partially
+# populated site. Sequencing explicitly makes the embedded content
+# independent of cargo-leptos' internal scheduling; the server-only pass
+# does not wipe target/site and reuses every cached dependency.
+RUN cargo leptos build --release --frontend-only \
+    && cargo leptos build --release --server-only
 
 FROM debian:bookworm-slim
 # openssl-sys links libssl dynamically, and the storage backends are

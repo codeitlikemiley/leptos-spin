@@ -68,7 +68,10 @@ cargo-leptos metadata that normally supplies it.
 Lambda function URLs deliver the request path exactly as the client sent
 it, which is what the router registrations assume. API Gateway instead
 prepends the stage (`/prod`, `/staging`) to every path; routes registered
-without that prefix then miss.
+without that prefix then miss. The `lambda_http` adapter inserts that
+prefix itself for named stages and leaves `$default` stage paths
+unprefixed; `AWS_LAMBDA_HTTP_IGNORE_STAGE_IN_PATH` disables the insertion
+when the mapping already strips it.
 
 **Increments are atomic but not exactly-once.** DynamoDB's `ADD` is one
 atomic `UpdateItem`, so concurrent increments never lose updates. What it

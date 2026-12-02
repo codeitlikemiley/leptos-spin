@@ -24,8 +24,8 @@ vendor crate: Vercel Edge is a standards-based V8 isolate, so the export signatu
   `worker` crate relies on.
 - **`LEPTOS_OUTPUT_NAME` is compile-time env.** wasm has no runtime
   environment, so leptos bakes the output name into the binary when the
-  wasm is built. The build commands below set it; forgetting it produces
-  pages whose hydration references are empty.
+  wasm is built. The project's `.cargo/config.toml` supplies it, so the
+  baked name always matches the scaffold - no per-command shell wiring.
 
 ## The backend
 
@@ -43,26 +43,48 @@ since the Vercel edge runtime polyfills it.
 # Hydration bundle + static assets into target/site
 cargo leptos build
 
-# The edge module itself: wasm with the output name baked in, then
-# wasm-bindgen glue, then the self-contained edge bundle: the wasm bytes
-# are embedded as base64 and instantiation is synchronous, so the module
-# does not depend on how the bundler treats binary assets and the handler
-# registers during evaluation as the isolate contract requires. The
-# bundle is generated, gitignored, and regenerated before every deploy.
+# The edge server module itself. cargo leptos build does not produce it:
+# it builds the browser hydration wasm and (for binary targets) a native
+# server, while the edge target is wasm with the ssr feature. This step is
+# required before wasm-bindgen has an artifact to work with.
+cargo build --lib --features ssr \
+  --target wasm32-unknown-unknown --profile wasm-release
+
+# wasm-bindgen glue into api/pkg - committed edge.js imports from there
 wasm-bindgen target/wasm32-unknown-unknown/wasm-release/{{project-name | snake_case}}.wasm \
   --out-dir api/pkg --target web
-node embed-wasm.mjs api/pkg {{project-name | snake_case}} vercel api/edge.js
 ```
+
+`api/edge.js` is committed source, not generated. It matters because of
+**how Vercel loads wasm in production**: the Edge runtime disables
+compiling wasm from bytes at runtime (`WebAssembly.compile` and
+`WebAssembly.instantiate` of a buffer are not available in the isolate).
+The entrypoint therefore imports the binary with the `?module` suffix -
+the platform contract under which Vercel's build pipeline pre-compiles
+the wasm and the import yields a `WebAssembly.Module`. `initSync` only
+*instantiates* it: the glue's compile path is never taken. The Upstash
+variables are discovered by Vercel's static analysis only when referenced
+in JavaScript - the wasm module cannot declare them - so set
+`UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` explicitly in the
+project environment.
 
 ## Local validation
 
-The module is validated inside the `edge-runtime` npm package - the same
-V8 isolate implementation Vercel ships - with a harness that embeds the
-wasm bytes across the isolate boundary and mimics the CDN/edge split.
-Instantiation is synchronous (`initSync`) because the runtime honors
-listeners registered during evaluation. Validated: SSR 200 with correct
+A caveat first, because it shapes what local validation can prove: the
+`edge-runtime` npm package is the same V8 isolate implementation Vercel
+ships, but it does **not** enforce the production prohibition on
+byte-compilation, and `?module` is a build-pipeline feature no local
+runner evaluates. The production loading contract is therefore only
+verifiable in a real deployment (`vercel dev` processes `?module` the
+same way; `vercel deploy` is the full proof).
+
+What local validation *can* prove is the wasm module itself - SSR
+correctness, streaming, server-function roundtrips - by embedding the
+bytes across the isolate boundary, which is legal in the harness. The
+reference example in the `leptos_wasi` repository ships that harness
+(`examples/vercel-counter`): validated there were SSR 200 with correct
 hydration references, increments distinct and sequential through the wasm
-module against the Upstash REST shape, streaming SSR carrying both
+module against the Upstash REST shape, and streaming SSR carrying both
 fallback and resolution.
 
 ## Deploying
