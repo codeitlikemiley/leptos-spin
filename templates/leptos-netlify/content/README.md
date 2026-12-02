@@ -43,12 +43,23 @@ because Netlify Edge is Deno.
 # Hydration bundle + static assets into target/site
 cargo leptos build
 
-# The edge module itself: wasm with the output name baked in, then
-# wasm-bindgen glue for Deno
-LEPTOS_OUTPUT_NAME={{project-name | snake_case}} cargo build \
-  --features ssr --target wasm32-unknown-unknown --profile wasm-release
+# The edge server module itself. cargo leptos build does not produce it:
+# it builds the browser hydration wasm and (for binary targets) a native
+# server, while the edge target is wasm with the ssr feature. This step is
+# required before wasm-bindgen has an artifact to work with. The output
+# name comes from .cargo/config.toml, so it always matches the scaffold.
+cargo build --lib --features ssr \
+  --target wasm32-unknown-unknown --profile wasm-release
+
+# wasm-bindgen glue, then the self-contained edge bundle: the wasm bytes
+# are embedded as base64 and instantiation is synchronous, so the module
+# is plain JavaScript every bundler handles identically and the handler
+# registers during evaluation as the isolate contract requires. The
+# bundle is generated, gitignored, and regenerated before every deploy.
 wasm-bindgen target/wasm32-unknown-unknown/wasm-release/{{project-name | snake_case}}.wasm \
-  --out-dir netlify/edge-functions/pkg --target deno
+  --out-dir netlify/edge-functions/pkg --target web
+node embed-wasm.mjs netlify/edge-functions/pkg {{project-name | snake_case}} netlify \
+  netlify/edge-functions/ssr.js
 ```
 
 ## Local validation

@@ -96,6 +96,8 @@ jobs:
         run: |
           spin new test-netlify-app -t leptos-netlify
           cd test-netlify-app
+          cargo check --features ssr --target wasm32-unknown-unknown
+          cargo check --no-default-features --features hydrate --target wasm32-unknown-unknown
       - name: Test Scaffold - leptos-vercel
         # Same edge adapter as leptos-netlify, pinned to 0.5.5. Both checks
         # target wasm32 for the same reason: the whole application is wasm.
@@ -105,6 +107,86 @@ jobs:
           cd test-vercel-app
           cargo check --features ssr --target wasm32-unknown-unknown
           cargo check --no-default-features --features hydrate --target wasm32-unknown-unknown
+
+      - name: Test edge build pipeline - leptos-netlify
+        # Compile checks never exercise what the first review round found
+        # broken: the documented pipeline must produce a wasm artifact,
+        # wasm-bindgen must turn it into glue, and the glue must actually
+        # instantiate. This lane executes the README pipeline end to end
+        # and imports the generated bundle in node - instantiation, init
+        # wiring and export shape are real; the platform loading contract
+        # (?module on Vercel, ESZIP on Netlify) remains deploy-only by
+        # nature. cargo leptos build is intentionally skipped: hydration
+        # compilation is covered by the check lanes above, and the
+        # regression class here lives in the server-wasm pipeline.
+        if: matrix.os == 'ubuntu-latest' && matrix.rust == 'stable'
+        run: |
+          spin new smoke-netlify -t leptos-netlify
+          cd smoke-netlify
+          cargo build --lib --features ssr \
+            --target wasm32-unknown-unknown --profile wasm-release
+          WBVER=$(awk '/^name = "wasm-bindgen"$/{getline; gsub(/"/, "", $3); print $3; exit}' Cargo.lock)
+          cargo binstall -y "wasm-bindgen-cli@$WBVER"
+          wasm-bindgen target/wasm32-unknown-unknown/wasm-release/smoke_netlify.wasm \
+            --out-dir netlify/edge-functions/pkg --target web
+          node embed-wasm.mjs netlify/edge-functions/pkg smoke_netlify netlify \
+            netlify/edge-functions/ssr.js
+          test -s netlify/edge-functions/ssr.js
+          node --input-type=module <<'EOF'
+          globalThis.Deno = { env: { get: () => undefined } };
+          const mod = await import('./netlify/edge-functions/ssr.js');
+          if (typeof mod.default !== 'function') {
+            throw new Error('edge bundle has no default fetch export');
+          }
+          // The handler wiring is lazy per request, so importing alone
+          // cannot prove it: invoke. Backend config is absent here, but
+          // server-fn errors render into the page by design, so a
+          // resolved Response is the correct wiring assertion either way.
+          const res = await mod.default(new Request('http://smoke/'));
+          if (typeof res.status !== 'number') {
+            throw new Error('handler did not resolve to a Response');
+          }
+          console.log('netlify bundle instantiates and serves, status', res.status);
+          EOF
+
+      - name: Test edge build pipeline - leptos-vercel
+        # Same regression net for vercel. The entrypoint itself cannot be
+        # imported in node (?module is platform syntax), so the smoke is
+        # two-part: the glue really instantiates the wasm, and the
+        # committed entrypoint's import paths match the generated files -
+        # the coherence failure class round one caught.
+        if: matrix.os == 'ubuntu-latest' && matrix.rust == 'stable'
+        run: |
+          spin new smoke-vercel -t leptos-vercel
+          cd smoke-vercel
+          cargo build --lib --features ssr \
+            --target wasm32-unknown-unknown --profile wasm-release
+          WBVER=$(awk '/^name = "wasm-bindgen"$/{getline; gsub(/"/, "", $3); print $3; exit}' Cargo.lock)
+          cargo binstall -y "wasm-bindgen-cli@$WBVER"
+          wasm-bindgen target/wasm32-unknown-unknown/wasm-release/smoke_vercel.wasm \
+            --out-dir api/pkg --target web
+          node --input-type=module <<'EOF'
+          import { readFileSync } from 'node:fs';
+          const bytes = readFileSync('./api/pkg/smoke_vercel_bg.wasm');
+          const glue = await import('./api/pkg/smoke_vercel.js');
+          // The production entrypoint passes the pre-compiled Module the
+          // ?module import yields, not bytes - exercise that exact init
+          // path (the byte path is the one production forbids).
+          const compiled = new WebAssembly.Module(bytes);
+          await glue.default({ module_or_path: compiled });
+          if (typeof glue.fetch !== 'function') {
+            throw new Error('glue has no fetch export');
+          }
+          console.log('vercel wasm instantiates through the glue');
+          const entry = readFileSync('./api/edge.js', 'utf8');
+          const glueImport = entry.match(/from "\.\/(pkg\/[^"]+\.js)"/);
+          if (!glueImport) throw new Error('entrypoint has no glue import');
+          readFileSync('./api/' + glueImport[1]);
+          const wasmImport = entry.match(/import\s+\w+\s+from\s+"\.\/(pkg\/[^"?]+)\?module"/);
+          if (!wasmImport) throw new Error('entrypoint has no ?module import');
+          readFileSync('./api/' + wasmImport[1]);
+          console.log('entrypoint import paths match generated artifacts');
+          EOF
 
       - name: Test Scaffold - leptos-azure
         # Same serve adapter as leptos-gcp, pinned to 0.5.3. The default

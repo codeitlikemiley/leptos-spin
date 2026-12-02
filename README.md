@@ -2,56 +2,130 @@
 
 https://github.com/user-attachments/assets/6596e0f3-80c0-4258-a4e3-f85c41b328b4
 
-This repository contains custom Spin templates for bootstrapping [Leptos](https://leptos.dev) applications running on WASI. It provides two options for WASI runtimes, plus cloud provider templates:
+Spin templates for bootstrapping [Leptos](https://leptos.dev) applications
+that server-render on WASI runtimes and on six cloud platforms, all built
+on the [`leptos-wasi-runtime`](https://crates.io/crates/leptos-wasi-runtime)
+adapters. Every template scaffolds the same counter application - SSR,
+server functions, streaming hydration - so the only real question is
+where you want to run.
 
-1. **`leptos-wasmtime`**: derived from the [`counter` example](https://github.com/codeitlikemiley/leptos_wasi/tree/wasip3/examples/counter) in the `leptos_wasi` repository. A pure WASIp3 Guest component that can be served via standard HTTP triggers using either Wasmtime or Spin.
-2. **`leptos-spin`**: derived from the [`spin-counter` example](https://github.com/codeitlikemiley/leptos_wasi/tree/wasip3/examples/spin-counter) in the `leptos_wasi` repository. A WASIp3 component built with the Fermyon `spin-sdk` using key-value triggers.
+## Choosing a template
 
-3. **`leptos-cloudflare`**: derived from the [`cf-counter` example](https://github.com/codeitlikemiley/leptos_wasi/tree/main/examples/cf-counter) in the `leptos_wasi` repository. Streaming SSR inside a Cloudflare Worker with server functions backed by a Durable Object - no Spin, no WASI component: the same Leptos application source compiles to `wasm32-unknown-unknown` for workerd.
-4. **`leptos-aws`**: derived from the [`aws-counter` example](https://github.com/codeitlikemiley/leptos_wasi/tree/main/examples/aws-counter) in the `leptos_wasi` repository. SSR inside AWS Lambda as a native Rust binary - no wasm at all: server functions persist the counter in DynamoDB with atomic increments, and static assets are embedded in the deployment zip.
-5. **`leptos-gcp`**: derived from the [`gcp-counter` example](https://github.com/codeitlikemiley/leptos_wasi/tree/main/examples/gcp-counter) in the `leptos_wasi` repository. SSR on Google Cloud Run - or any container platform - as a single self-contained binary: server functions persist the counter in Firestore transactions, progressive SSR streaming reaches the client, and the Dockerfile is the whole deploy artifact.
-6. **`leptos-azure`**: derived from the [`azure-counter` example](https://github.com/codeitlikemiley/leptos_wasi/tree/main/examples/azure-counter) in the `leptos_wasi` repository. SSR on Azure Container Apps as one self-contained binary: server functions persist the counter in Azure Table Storage with ETag optimistic concurrency, and the example carries its own SharedKey-signed REST client since no maintained first-party Tables crate exists.
-7. **`leptos-netlify`**: derived from the [`netlify-counter` example](https://github.com/codeitlikemiley/leptos_wasi/tree/main/examples/netlify-counter) in the `leptos_wasi` repository. The entire application - SSR, server functions, backend - compiled to one wasm module running in the Netlify Edge isolate, with progressive SSR streaming through standard Fetch API types. Counter in Upstash Redis with server-atomic increments.
-8. **`leptos-vercel`**: derived from the [`vercel-counter` example](https://github.com/codeitlikemiley/leptos_wasi/tree/main/examples/vercel-counter) in the `leptos_wasi` repository. The same one-wasm-module shape as leptos-netlify on Vercel Edge - validated inside the `edge-runtime` npm package, the same isolate implementation Vercel ships.
+| Template | Platform | Compute shape | State backend | Deploys with |
+|---|---|---|---|---|
+| `leptos-wasmtime` | Wasmtime / Spin | WASIp3 component | in-memory | `spin up`, `wasmtime serve` |
+| `leptos-spin` | Spin | WASIp3 component | Spin key-value | `spin up` |
+| `leptos-cloudflare` | Cloudflare Workers | V8 isolate (workerd) | Durable Object | `wrangler deploy` |
+| `leptos-aws` | AWS Lambda | native ARM64/x86 binary | DynamoDB | `cargo lambda deploy` |
+| `leptos-gcp` | Cloud Run, any container | native Linux binary | Firestore | `docker`, `gcloud run deploy` |
+| `leptos-azure` | Azure Container Apps | native Linux binary | Table Storage | `docker`, `az containerapp up` |
+| `leptos-netlify` | Netlify Edge | Deno isolate | Upstash Redis | `netlify deploy` |
+| `leptos-vercel` | Vercel Edge | V8 isolate | Upstash Redis | `vercel deploy` |
+
+The platform families matter more than the count: the isolate templates
+(Cloudflare, Netlify, Vercel) compile the entire application to one wasm
+module, the container templates (GCP, Azure) produce one self-contained
+native binary whose Dockerfile is the whole deploy artifact, and Lambda
+sits in between - native binary, zip packaging. The two WASI-component
+templates are the runtime-agnostic baseline the whole family derives from.
 
 ## Installation
 
-To install these templates from the Git repository:
-
 ```bash
-spin templates install --git https://github.com/akamai-developers/leptos-spin --upgrade
+spin templates install --git https://github.com/codeitlikemiley/leptos-spin --upgrade
 ```
 
-## Creating a New Project
+`spin new` is only the scaffolder for the cloud templates - the generated
+projects build and deploy with each platform's own toolchain, most never
+touch Spin again.
 
-To create a new project using one of the templates, run:
+## Creating a new project
 
-### Option 1: Using the Standard WASIp3 Template (Wasmtime/Spin)
+### WASI component templates
+
 ```bash
-spin new <project-name> -t leptos-wasmtime
+spin new <project-name> -t leptos-wasmtime   # pure WASIp3, wasmtime or Spin
+spin new <project-name> -t leptos-spin       # WASIp3 with the Spin SDK, key-value store
 ```
 
-### Option 2: Using the Spin SDK (WASIp3) Template
-```bash
-spin new <project-name> -t leptos-spin
-```
+Derived from the `counter` and `spin-counter` examples in
+[`leptos_wasi`](https://github.com/codeitlikemiley/leptos_wasi). The
+generated project runs locally with `spin up` or `wasmtime serve`.
 
-### Option 3: Using the Cloudflare Workers Template
+### Cloudflare Workers
+
 ```bash
 spin new <project-name> -t leptos-cloudflare
 ```
 
-`spin new` is only the scaffolder here - the generated project deploys with
-`wrangler deploy` and never touches Spin. See the template's README for
-prerequisites (`cargo-leptos`, `worker-build`, `wrangler` 4.x).
+Streaming SSR inside a Worker with server functions backed by a Durable
+Object. Prerequisites: `cargo-leptos`, `worker-build`, `wrangler` 4.x.
+Deploys with `wrangler deploy`; validated end-to-end in real production.
 
-### Option 4: Using the AWS Lambda Template
+### AWS Lambda
+
 ```bash
 spin new <project-name> -t leptos-aws
 ```
 
-Same scaffolding-only relationship: the generated project builds with
-`cargo lambda build` and deploys with `cargo lambda deploy`. See the
-template's README for prerequisites (`cargo-lambda`, `cargo-leptos`) and
-the DynamoDB table setup.
+SSR as a native Rust binary - no wasm at all. Server functions persist
+the counter in DynamoDB with atomic increments; static assets embed in
+the deployment zip. Prerequisites: `cargo-lambda`, `cargo-leptos`. See
+the template README for the DynamoDB table setup and the function-URL vs
+API Gateway stage-prefix distinction.
 
+### Google Cloud Run (and other containers)
+
+```bash
+spin new <project-name> -t leptos-gcp
+```
+
+One self-contained binary on Cloud Run - or any container platform.
+Server functions persist the counter in Firestore transactions,
+progressive SSR streaming reaches the client, and the Dockerfile is the
+whole deploy artifact. Prerequisites: docker, `cargo-leptos`, `gcloud`
+for the deploy.
+
+### Azure Container Apps
+
+```bash
+spin new <project-name> -t leptos-azure
+```
+
+The same container shape as GCP; the interesting half is the backend.
+Azure Table Storage has no atomic increment, so the counter runs ETag
+optimistic concurrency, and the template carries its own SharedKey-signed
+REST client because no maintained first-party Tables crate exists.
+Prerequisites: docker, `cargo-leptos`, `az` for the deploy.
+
+### Netlify Edge
+
+```bash
+spin new <project-name> -t leptos-netlify
+```
+
+The entire application - SSR, server functions, backend - compiled to
+one wasm module running in the Netlify Edge isolate (Deno), streaming
+through standard Fetch API types. Counter in Upstash Redis with
+server-atomic increments. Prerequisites: `cargo-leptos`, `wasm-bindgen`,
+deno for local validation, `netlify` CLI for the deploy.
+
+### Vercel Edge
+
+```bash
+spin new <project-name> -t leptos-vercel
+```
+
+The same one-wasm-module shape as Netlify on Vercel's V8 isolate. The
+wasm loads through Vercel's `?module` import contract - the Edge runtime
+forbids compiling wasm from bytes at runtime - so read the template
+README's building section before changing the packaging. Prerequisites:
+`cargo-leptos`, `wasm-bindgen`, `vercel` CLI for the deploy.
+
+## After scaffolding
+
+Each generated project carries its own README covering the build
+pipeline, local validation (emulators or runtime-faithful harnesses),
+and the deploy commands with the platform-specific caveats already
+worked out. The reference implementations these templates derive from
+live in [`leptos_wasi/examples`](https://github.com/codeitlikemiley/leptos_wasi/tree/main/examples).

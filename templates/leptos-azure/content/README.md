@@ -61,14 +61,30 @@ hydration bundle into `target/site`, the server binary embeds that
 directory at compile time through rust-embed, and the distroless runtime
 image carries one static binary.
 
+`az containerapp up` builds and deploys in one step but accepts neither
+`--secrets` nor `--env-vars`, so the wiring takes two more commands:
+
 ```sh
 az containerapp up \
   --name {{project-name | kebab_case}} \
   --resource-group <group> \
   --environment <env> \
   --source . \
-  --env-vars AZURE_STORAGE_CONNECTION_STRING='<real connection string>'
+  --ingress external --target-port 8080
+
+az containerapp secret set \
+  --name {{project-name | kebab_case}} \
+  --resource-group <group> \
+  --secrets storage-conn='<real connection string>'
+
+az containerapp update \
+  --name {{project-name | kebab_case}} \
+  --resource-group <group> \
+  --set-env-vars AZURE_STORAGE_CONNECTION_STRING=secretref:storage-conn
 ```
+
+The secret never appears in the plain environment - `secretref` resolves
+it inside the container at runtime.
 
 Container Apps injects `PORT`; the binary reads it. The real connection
 string uses the cloud endpoints - no `TableEndpoint` override - and the

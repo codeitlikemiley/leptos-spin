@@ -1,19 +1,41 @@
 # Azure Container Apps deploy shape: one self-contained binary.
 #
-# Stage order matters because of how the assets embed. `cargo leptos
-# build` produces the hydration bundle and copies the public assets into
-# target/site; the server binary then embeds that directory at compile
-# time through rust-embed. Reordering them ships a binary with no assets.
+# Stage order matters because of how the assets embed: the server binary
+# embeds target/site at compile time through rust-embed, so the asset
+# pipeline must finish before the server compiles - see the note at the
+# build step. LEPTOS_OUTPUT_NAME comes from the project's
+# .cargo/config.toml on every platform.
 
-FROM rust:slim AS builder
-RUN cargo install cargo-leptos --locked && rustup target add wasm32-unknown-unknown
+FROM rust:slim-bookworm AS builder
+# The storage transport chain compiles openssl-sys; the slim builder
+# ships neither the headers nor pkg-config. bookworm keeps the builder
+# glibc in step with the bookworm runtime below.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends pkg-config libssl-dev \
+    && rm -rf /var/lib/apt/lists/* \
+    && cargo install cargo-leptos --locked --version 0.3.11 \
+    && rustup target add wasm32-unknown-unknown
 WORKDIR /app
 COPY . .
-RUN cargo leptos build --release && cargo build --release --bin {{project-name | kebab_case}}
+# Order matters: rust-embed captures target/site when the server crate
+# compiles, and a plain `cargo leptos build` compiles the server in
+# parallel with asset generation - the embed can capture a partially
+# populated site. Sequencing explicitly makes the embedded content
+# independent of cargo-leptos' internal scheduling; the server-only pass
+# does not wipe target/site and reuses every cached dependency. The
+# version pin matters: the server-only pass only preserves the generated
+# assets since cargo-leptos 0.3.10 - earlier versions wipe target/site
+# unconditionally before the server compile, which would embed nothing.
+RUN cargo leptos build --release --frontend-only \
+    && cargo leptos build --release --server-only
 
-FROM gcr.io/distroless/cc-debian12
+FROM debian:bookworm-slim
+# openssl-sys links libssl dynamically, and the storage backends are
+# HTTPS - both the library and the CA roots must exist in the runtime
+# image. distroless/cc carries neither reliably.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libssl3 ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
 COPY --from=builder /app/target/release/{{project-name | kebab_case}} /server
-# Container Apps injects PORT; the binary reads it. distroless has no shell, so
-# this is the whole runtime surface.
-USER nonroot
+USER nobody
 ENTRYPOINT ["/server"]

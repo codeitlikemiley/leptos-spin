@@ -47,9 +47,13 @@ Then in another terminal:
 cargo leptos build
 GOOGLE_CLOUD_PROJECT=test-project \
 FIRESTORE_EMULATOR_HOST=127.0.0.1:8680 \
-LEPTOS_OUTPUT_NAME=gcp_counter \
 ./target/debug/{{project-name | kebab_case}}
 ```
+
+No `LEPTOS_OUTPUT_NAME` in the environment: leptos reads it at compile
+time, and the project's `.cargo/config.toml` supplies it with the
+scaffold's own name on every platform. An inline assignment would
+override that correct value with a hardcoded one.
 
 Open http://localhost:8080. Increments roundtrip through the emulator's
 real Firestore gRPC implementation: the transaction retries under
