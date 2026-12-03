@@ -1096,6 +1096,7 @@ dependencies = [
  "bytes",
  "http",
  "leptos",
+ "leptos_router",
  "leptos_wasi",
  "serde",
  "server_fn",

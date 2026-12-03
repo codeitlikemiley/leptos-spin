@@ -1,6 +1,10 @@
 use bytes::Bytes;
 use http::{Request, Uri};
 use leptos::prelude::*;
+use leptos_router::{
+    components::{Route, Router, Routes},
+    path,
+};
 use serde::{Deserialize, Serialize};
 use server_fn::{
     ContentType, Decodes, Encodes, Format, FormatType,
@@ -71,4 +75,30 @@ pub async fn user() -> Result<String, ServerFnError> {
     use_context::<UserId>()
         .map(|id| id.0)
         .ok_or_else(|| ServerFnError::new("missing user path parameter"))
+}
+
+#[component]
+pub fn App() -> impl IntoView {
+    view! {
+        <Router>
+            <Routes fallback=|| "Not found">
+                <Route path=path!("") view=Home />
+            </Routes>
+        </Router>
+    }
+}
+
+#[component]
+fn Home() -> impl IntoView {
+    view! { <main><h1>"Leptos HTTP parity"</h1><p id="ssr-marker">"simple SSR page"</p></main> }
+}
+
+pub fn shell() -> impl IntoView {
+    view! {
+        <!DOCTYPE html>
+        <html lang="en">
+            <head><meta charset="utf-8" /><title>"Leptos HTTP parity"</title></head>
+            <body><App /></body>
+        </html>
+    }
 }

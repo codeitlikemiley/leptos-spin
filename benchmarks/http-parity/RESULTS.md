@@ -1,6 +1,31 @@
 # Leptos WASI and Spin: matched HTTP benchmark
 
-## Results
+## Corrected oha pilot
+
+The original `wrk`/WASIp3 data below are **superseded**. In the follow-up a
+single 5-second plaintext probe at 64 keep-alive connections, after a
+2-second warmup, gave:
+
+| Spin 4.3.0 configuration | Requests/s | p50 (ms) |
+|---|---:|---:|
+| `leptos-spin` March preview 3 RC, stock | 1,548 | 41.014 |
+| `leptos-spin` March preview 3 RC, local TCP_NODELAY | 4,862 | 13.111 |
+| `leptos_wasi` final preview 3, stock | 1,565 | 41.008 |
+| `leptos_wasi` final preview 3, local TCP_NODELAY | 18,320 | 3.540 |
+| `leptos_wasi` preview 2, stock | 10,969 | 5.723 |
+
+These are all optimized guests with Spin's default Wasmtime cache, and all
+returned only HTTP 200 with no oha errors. Switching to oha alone did not
+remove the ~41 ms stall. The same guest and stock Spin executable with
+TCP_NODELAY set on accepted sockets substantially reduced it. The shim is
+local instrumentation; it is not shipped with Spin. The March RC and final
+ABI guests differ in library and SDK versions as well, so their throughput
+does not isolate the effect of the ABI. The
+[companion WASI benchmark](https://github.com/codeitlikemiley/leptos_wasi/tree/devin/wasi-benchmark/benchmarks/http-parity)
+contains the method and Wasmtime build tuning. The complete measurements
+from the short pilot are also in [reference-pilot.csv](reference-pilot.csv).
+
+## Superseded wrk results (archive)
 
 Median of three release-mode runs per endpoint. Latencies are milliseconds; RSS is sampled peak resident size in MiB. The native rows are from the previous benchmark on this machine, not reruns.
 

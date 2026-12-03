@@ -11,9 +11,18 @@ crate-type = ["cdylib"]
 bytes = "1"
 http = "1"
 leptos = { version = "=0.8.22", default-features = false, features = ["ssr"] }
+leptos_router = { version = "=0.8.17", features = ["ssr"] }
 serde = { version = "1", features = ["derive"] }
 server_fn = { version = "=0.8.13", default-features = false, features = ["axum-no-default"] }
 anyhow = "1"
 leptos_wasi = { version = "=0.3.1", default-features = false, features = ["wasip3"] }
 spin-sdk = "=6.0.0"
 wasip3 = { version = "=0.6.0", features = ["http-compat"] }
+
+[profile.bench-optimized]
+inherits = "release"
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = "debuginfo"
