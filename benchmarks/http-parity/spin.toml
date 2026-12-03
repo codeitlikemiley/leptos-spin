@@ -1,0 +1,17 @@
+spin_manifest_version = 2
+
+[application]
+name = "leptos-http-parity"
+version = "0.1.0"
+
+[[trigger.http]]
+route = "/..."
+component = "leptos-http-parity"
+executor = { type = "http" }
+
+[component.leptos-http-parity]
+source = "target/wasm32-wasip2/release/leptos_http_parity.wasm"
+allowed_outbound_hosts = []
+
+[component.leptos-http-parity.build]
+command = "cargo build --locked --release --target wasm32-wasip2"
